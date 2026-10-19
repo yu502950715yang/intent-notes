@@ -87,3 +87,33 @@ test('归档被活跃笔记引用的笔记后，门禁 1 必须报断链', () =>
     rmSync(root, { recursive: true, force: true })
   }
 })
+
+test('SKILL.md 第一节把「工具链自身升级」点名为契约决策', () => {
+  const first = section(read('SKILL.md'), '## 一、先判要不要写')
+  // 换 skill 版本、装闸门这类动作在文件层面像「照抄一批外部文件」，不点名就会被
+  // 禁止写清单里的「依赖补丁 / 版本打标」顺理成章地豁免掉——实测漏写过一次。
+  assert.match(first, /skill 版本/, '第一节没把「换 skill 版本」点名为契约决策')
+  assert.match(first, /闸门|门禁集合/, '第一节没把「装 / 换闸门、改门禁集合」点名为契约决策')
+  // 新增 / 删除一个 skill 与升级 skill 版本同属「为以后定下必须这样写」；上游把新增 skill
+  // 当 docs 工作处理而漏记过笔记，所以这一条也要能被断言钉住
+  assert.match(first, /新增或删除一个 skill/, '第一节没把「新增 / 删除 skill 及其 references/」点名为契约决策')
+})
+
+test('SKILL.md 给「依赖补丁 / 版本打标」划出边界', () => {
+  const first = section(read('SKILL.md'), '## 一、先判要不要写')
+  assert.match(first, /版本号本身/, '禁止写清单没说明「依赖补丁、版本打标」只指版本号本身')
+})
+
+test('SKILL.md 会话开局检查包含「常驻命令是否存在」', () => {
+  const zero = section(read('SKILL.md'), '## 零、会话开始先查改动')
+  // init 不生成 AGENTS.md、四道门禁也都不看它：缺了只能靠开局这一步发现
+  assert.match(zero, /AGENTS\.md/, '开局检查没有查项目 AGENTS.md 是否存在')
+})
+
+test('when-to-write.md 与 classification.md 同步这两条', () => {
+  const w = read('references/when-to-write.md')
+  assert.match(w, /skill 版本|闸门/, 'when-to-write.md 的「写」清单没同步「工具链自身升级」')
+  assert.match(w, /新增或删除一个 skill/, 'when-to-write.md 没同步「新增 / 删除 skill 及其 references/」')
+  assert.match(w, /版本号/, 'when-to-write.md 的「不写」节没给依赖补丁 / 版本打标划边界')
+  assert.match(read('references/classification.md'), /笔记体系/, 'classification.md 的 process 判据没提笔记体系自身')
+})
