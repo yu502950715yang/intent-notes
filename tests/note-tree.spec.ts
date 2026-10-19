@@ -68,6 +68,16 @@ test('未知分类目录报错', (t) => {
   assert.match(errors[0] ?? '', /未知分类目录 "refactor"/)
 })
 
+test('空的自造分类目录同样报错（闭集校验不能只看有没有笔记）', (t) => {
+  // 「门禁拒绝闭集之外的目录」必须对空目录也成立：否则先建错目录、后补笔记的门禁是绿的
+  const root = tmp(t, 'intent-notes-')
+  mkdirSync(join(root, 'implemented', 'perf'), { recursive: true })
+  const { notes, errors } = walkAgentNoteTree(root)
+  assert.deepEqual(notes, [])
+  assert.equal(errors.length, 1)
+  assert.match(errors[0] ?? '', /未知分类目录 "perf"/)
+})
+
 test('未知生命周期目录报错', (t) => {
   const root = scaffold(t, ['implemented/feature/2026-01-01-a.md', 'drafts/feature/2026-01-01-b.md'])
   const { errors } = walkAgentNoteTree(root)

@@ -70,7 +70,7 @@ DSH 的项目级 skill 扫描根是 `<项目根>/.agents/skills/`；换别的 ha
 ### AI：命中清单才写
 
 - 会话开始时 agent 只看到 skill 的 name + description，命中「何时写」才会加载
-- **必须写**：改了行为 / 架构 / 跨文件契约 / 流程与工具链 / 测试策略 / 落盘、网络、配置格式
+- **必须写**：改了行为 / 架构 / 跨文件契约 / 流程与工具链 / 测试策略 / 需求方向或范围 / 落盘、网络、配置格式
 - **看着像机械、实则定了新契约**的必须写：新建此前不存在的类型、字段集、接口形状，或引入新依赖。判据是**这次改动有没有为别人定下新的「必须这样写」**
 - **禁止写**：纯排版格式化、错别字、无歧义重命名、不改行为的样式或依赖补丁、版本打标、**照已有契约**的常规 CRUD
 - 判不准从严；但记住：**过度留痕和完全不记，是同一个错误的两种样子**
@@ -151,7 +151,7 @@ Status: implemented
 
 **门禁 1 / 2 / 4 接 notes 根，门禁 3 与 `install-hook.ts` 接项目根——参数语义不同是这里最容易踩的坑**（`audit-notes.ts` 也接 notes 根，它只读、不写文件，但笔记树结构有问题时按门禁 1 的口径报错退非 0）。最不会错的用法是 `cd` 到项目根后不带参数。
 
-**什么时候跑**：每次会话开始跑门禁 3（`SKILL.md` 第零节）；每次写完笔记跑门禁 1、2、4。门禁 3 只管锚点，结构与格式错误只能靠门禁 1 / 2——装了 `install-hook.ts` 后由 `pre-commit` 在提交时按路径自动跑门禁 4 / 1 / 2（见「命令速查」）。日常动作已写进 `skills/intent-notes/SKILL.md` 第六节与 `references/quality-gate.md` 第 0 步。
+**什么时候跑**：每次会话开始跑门禁 3（`SKILL.md` 第零节）；每次写完笔记跑门禁 1、2、3、4。门禁 3 只管锚点（新写的分支/commit 锚点只由它校验），结构与格式错误只能靠门禁 1 / 2——装了 `install-hook.ts` 后由 `pre-commit` 在提交时按路径自动跑门禁 4 / 1 / 2（见「命令速查」）。日常动作已写进 `skills/intent-notes/SKILL.md` 第六节与 `references/quality-gate.md` 第 0 步。
 
 ## 命令速查
 
@@ -179,12 +179,12 @@ node <skill>/scripts/install-hook.ts       <项目根> [--dry-run] [--force]  # 
 | 1 建骨架 | 程序 | `init`：探测、建目录、写 config 与 notes/README（即上文快速开始的第一步、第二步） |
 | 2 重建 `AGENTS.md` | AI + 人确认 | 提取当前生效的规矩、修正漂移、每条挂链接（**最关键**） |
 | 3 选择性收割 | AI 遍历筛 + AI 判断 | 从既有 specs / plans / sdd 里挑出含取舍与根因分析的写成笔记。判据是**它还会不会指导未来的改动**，预期产出远少于文档总数 |
-| 4 首次封印 | 程序 | 对存量 `archived/` 跑一次 `verify-note-seal.ts … --write`，把整棵归档树记进 `archived/manifest.json`——**必须在开始用 hook 之前做**。版本控制里从没有过 `manifest.json` 的项目走这条；若有，说明封印已经被删/被重置，要显式加 `--first-seal` |
+| 4 首次封印 | 程序 | 对存量 `archived/` 跑一次 `verify-note-seal.ts … --write`，把整棵归档树记进 `archived/manifest.json`——**必须在开始用 hook 之前做**。版本控制里从没有过 `manifest.json`（且磁盘上也没有）的项目走这条；若 HEAD 里有过 manifest **而磁盘上没有**（或清单被重置），说明封印被删/被重置，默认判红，确要重新起封印才显式加 `--first-seal` |
 | 5 转入日常 | AI | 之后所有命中清单的改动顺手写笔记。**初始化是一次性的，运行是持续的** |
 
-阶段 2 还有一件 polyrepo 必需的收尾：agent 在**每个子仓库**的 `AGENT.md` 追加一行指针——否则规矩只对「在项目根工作的会话」生效，而对真正干活的子仓库会话失效：
+阶段 2 还有一件 polyrepo 必需的收尾：agent 在**每个子仓库**的 `AGENT.md` 追加一行指针——否则规矩只对「在项目根工作的会话」生效，而对真正干活的子仓库会话失效（相对路径按该 `AGENT.md` 到项目根的深度换算；`init` 探测到的直接子仓库用 `../`，更深的仓库按其深度调整）：
 
-> 重要改动需在本项目 `.agents/notes/` 留笔记；规则见 `../../AGENTS.md` 与 `../../.agents/notes/README.md`。
+> 重要改动需在本项目 `.agents/notes/` 留笔记；规则见 `../AGENTS.md` 与 `../.agents/notes/README.md`。
 
 分工：**程序**探测、建骨架、查锚点、跑门禁；**AI** 重建 `AGENTS.md`、判断存量文档、写笔记、铺指针；**人只做确认**——AI 抛出收割清单，人划掉不需要的。
 
@@ -197,7 +197,7 @@ intent-notes/
 │   ├── references/  (7)     # 格式细则、六分类判据、何时写、归档、自检、存量初始化、非代码工作目录
 │   ├── templates/   (5)     # 四种生命周期的填空模板 + notes/README.md 模板
 │   └── scripts/     (15)    # 四道门禁 + init + backfill + audit + install-hook + 7 个纯模块
-├── tests/                   # 15 个 spec（231 用例，含真实 git 仓库的 hook 端到端）
+├── tests/                   # 16 个 spec（含真实 git 仓库的 hook 端到端）
 ├── docs/superpowers/        # 历史与当次 spec / plan（早期几份写于旧名 EvolveTrace 时，保留不改）
 ├── .superpowers/            # 开发账本（gitignored）
 └── package.json  tsconfig.json  README.md  .gitignore  .gitattributes
@@ -241,8 +241,8 @@ intent-notes/
 
 ```powershell
 npm install          # 仅开发需要：typescript + @types/node；仓库未提交 lockfile，且 typescript@^7.0.2 是 caret 范围，安装结果不可复现
-npm test             # node --test "tests/*.spec.ts" → 231 用例
-npm run typecheck    # tsc --noEmit（strict，30 个文件）
+npm test             # node --test "tests/*.spec.ts"（全量用例）
+npm run typecheck    # tsc --noEmit（strict，31 个文件）
 ```
 
 - 运行时**零依赖**：`node --test` 与四道门禁都不需要 `node_modules`

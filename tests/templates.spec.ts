@@ -16,12 +16,31 @@ function fill(template: string): string {
     .replace(/\{\{[^}]*\}\}/g, '占位内容')
 }
 
+/** 模拟 AI 把占位填成真实值：锚点段的占位必须能通过门禁 3 的语法解析。 */
+function fillForAnchors(template: string): string {
+  return template
+    .replace(/\{\{YYYY-MM-DD\}\}/g, '2026-01-02')
+    .replace(/\{\{短哈希\}\}/g, 'abc1234')
+    .replace(/\{\{分支名\}\}/g, 'main')
+    .replace(/\{\{[^}]*\}\}/g, '占位内容')
+}
+
 const CASES: Array<{ template: string; rel: string }> = [
   { template: 'templates/proposed.md', rel: 'proposed/feature/2026-01-01-t.md' },
   { template: 'templates/implemented.md', rel: 'implemented/feature/2026-01-01-t.md' },
   { template: 'templates/archived.md', rel: 'archived/feature/2026-01-01-t.md' },
   { template: 'templates/rejected.md', rel: 'rejected/feature/2026-01-01-t.md' },
 ]
+
+test('四份模板填完占位后，锚点段必须能被门禁 3 完全解析', () => {
+  // SKILL.md 要求「以对应模板起步、把 {{...}} 占位替换为真实内容」；锚点段内若混入说明行，
+  // 照抄出来的笔记会被门禁 3 判「无法解析」。模板与门禁是一对契约，必须整段钉住。
+  for (const { template } of CASES) {
+    const filled = fillForAnchors(readFileSync(join(skillRoot, template), 'utf8'))
+    const { errors } = parseAnchors(filled)
+    assert.deepEqual(errors, [], `${template} 填完后锚点段仍有解析错误：${errors.join(' | ')}`)
+  }
+})
 
 for (const { template, rel } of CASES) {
   test(`${template} 填入占位后同时通过结构门禁与格式门禁`, () => {

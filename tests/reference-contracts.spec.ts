@@ -117,3 +117,112 @@ test('when-to-write.md 与 classification.md 同步这两条', () => {
   assert.match(w, /版本号/, 'when-to-write.md 的「不写」节没给依赖补丁 / 版本打标划边界')
   assert.match(read('references/classification.md'), /笔记体系/, 'classification.md 的 process 判据没提笔记体系自身')
 })
+
+// ---- 2026-10-19 审查修复：文档承诺与门禁/实操的契约钉子 ----
+
+const repoRoot = resolve(import.meta.dirname, '..')
+const readRepo = (rel: string) => readFileSync(join(repoRoot, rel), 'utf8')
+
+test('子仓库 AGENT.md 指针的相对路径与直接子仓库深度一致', () => {
+  // init 探测的是项目根直接子目录（init-core.ts detectSubRepos）；sub/AGENT.md 里的
+  // ../../AGENTS.md 会解析到项目根之外，正确值是 ../AGENTS.md。
+  for (const [label, text] of [
+    ['bootstrap-existing-project.md', read('references/bootstrap-existing-project.md')],
+    ['README.md', readRepo('README.md')],
+  ] as const) {
+    assert.ok(text.includes('`../AGENTS.md`'), `${label} 缺少直接子仓库可用的 ../AGENTS.md 指针`)
+    assert.doesNotMatch(text, /`\.\.\/\.\.\/AGENTS\.md`/, `${label} 仍写死 ../../AGENTS.md（直接子仓库会解析到项目根之外）`)
+  }
+})
+
+test('SKILL.md 第六节把门禁 3 并列进写完笔记的必跑清单', () => {
+  const six = section(read('SKILL.md'), '## 六、交给人之前')
+  assert.match(six, /门禁 1[、,，]\s*门禁 2[、,，]\s*门禁 3[、,，]\s*门禁 4/, '写完笔记的必跑清单仍缺门禁 3')
+  assert.match(six, /verify-note-anchors\.ts/, '§六 没给出门禁 3 的命令')
+})
+
+test('quality-gate 第 0 步包含门禁 3 的命令', () => {
+  const zero = section(read('references/quality-gate.md'), '## 0. 先跑门禁 1、2、3、4')
+  assert.match(zero, /verify-note-anchors\.ts/)
+})
+
+test('bootstrap 阶段 1 不提交，首次提交放到阶段 2 之后', () => {
+  const text = read('references/bootstrap-existing-project.md')
+  const stage1 = section(text, '## 阶段 1：建骨架（程序做，零判断）')
+  const stage2 = section(text, '## 阶段 2：重建项目 AGENTS.md（AI + 人确认）—— 最关键')
+  assert.doesNotMatch(stage1, /首次提交由人确认后执行/, '阶段 1 仍在指导首次提交，但 AGENTS.md 还没产出')
+  assert.match(stage1, /本阶段不提交/)
+  assert.match(stage2, /首次提交/)
+})
+
+test('完全取代的终态统一为归档并封印', () => {
+  const superseded = section(read('references/archiving.md'), '## 被完全取代')
+  assert.match(superseded, /归档并封印/)
+  assert.doesNotMatch(superseded, /才允许删旧篇/)
+})
+
+test('archiving 明确 implemented 不会变成 rejected', () => {
+  assert.match(read('references/archiving.md'), /## implemented 不会变成 rejected/)
+})
+
+test('archiving 不把 archived 模板当作新建入口', () => {
+  const a = read('references/archiving.md')
+  assert.doesNotMatch(a, /可直接以 `templates\/archived\.md` 起步/)
+  assert.match(a, /归档只移动既有笔记/)
+})
+
+test('SKILL 第一节把「需求方向或范围」列为必须写', () => {
+  assert.match(section(read('SKILL.md'), '## 一、先判要不要写'), /需求方向或范围/)
+  assert.match(readRepo('README.md'), /需求方向或范围/)
+})
+
+test('SKILL 第一节把依赖增删列为契约决策', () => {
+  assert.match(section(read('SKILL.md'), '## 一、先判要不要写'), /第三方依赖/)
+})
+
+test('note-format 给出生命周期迁移的可执行步骤', () => {
+  // `section()` 到 h3 就截断，迁移步骤在 h3 小节里，所以这里按全文断言
+  const nf = read('references/note-format.md')
+  assert.match(nf, /## 生命周期迁移/)
+  assert.match(nf, /### proposed → implemented/)
+  assert.match(nf, /入站链接/)
+  assert.match(read('SKILL.md'), /生命周期迁移/)
+})
+
+test('SKILL 第零节定义 <skill-dir> / <项目根> / 工作目录', () => {
+  const zero = section(read('SKILL.md'), '## 零、会话开始先查改动')
+  assert.match(zero, /术语/)
+  assert.match(zero, /<项目根>/)
+  assert.match(zero, /工作目录/)
+})
+
+test('note-format 说明锚点行必须顶格', () => {
+  assert.match(section(read('references/note-format.md'), '## Affected repositories'), /顶格/)
+})
+
+test('quality-gate 的 Consequences 自检限定生命周期', () => {
+  const cons = section(read('references/quality-gate.md'), '## 3. Consequences 两面都写了吗')
+  assert.match(cons, /implemented/)
+  assert.match(cons, /proposed/)
+})
+
+test('note-format 的自由节位置同时覆盖 Proposal', () => {
+  assert.match(section(read('references/note-format.md'), '## 自由节'), /Proposal/)
+})
+
+test('archiving 准确描述归档笔记的链接校验范围', () => {
+  assert.match(read('references/archiving.md'), /目标存在性/)
+})
+
+test('classification 给出配置格式契约变更的归类示例', () => {
+  assert.match(read('references/classification.md'), /配置格式/)
+})
+
+test('README 的首次封印条件包含「磁盘上没有」', () => {
+  // 只看「4 首次封印」那一行：README 别处提到过「而磁盘上没有」，全文匹配会假绿
+  const line = readRepo('README.md')
+    .split('\n')
+    .find(l => l.includes('4 首次封印')) ?? ''
+  assert.match(line, /磁盘上没有/)
+  assert.match(line, /--first-seal/)
+})
