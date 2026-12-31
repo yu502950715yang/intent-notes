@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync, cpSync, symlinkSync, rea
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
-import { collectCommitContext, extractVersionPrefix, parseBranchLines, renderBackfill } from '../skills/intent-notes/scripts/backfill-core.ts'
+import { collectCommitContext, extractVersionPrefix, parseBranchLines, pickPrimaryBranch, renderBackfill } from '../skills/intent-notes/scripts/backfill-core.ts'
 
 const skillRoot = resolve(import.meta.dirname, '../skills/intent-notes')
 
@@ -491,4 +491,17 @@ test('按指引只搬锚点行时，片段能过门禁 3（端到端）', () => 
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
+})
+
+test('锚点行优先指向集成分支（main / master），其余分支作为事实保留', () => {
+  assert.equal(pickPrimaryBranch(['alpha', 'main']), 'main')
+  assert.equal(pickPrimaryBranch(['alpha', 'master']), 'master')
+  assert.equal(pickPrimaryBranch(['feature/x']), 'feature/x')
+  assert.equal(pickPrimaryBranch([]), undefined)
+
+  // branches 已按字典序（alpha 在 main 前）：不优先就会把锚点写到短命 feature 分支上
+  const ctx = { repo: 'cloud', sha: 'abc1234', subject: 'x', branches: ['alpha', 'main'], files: ['a.ts'] }
+  const md = renderBackfill(ctx, [])
+  assert.match(md, /- `cloud` 分支 `main` commits `abc1234`/)
+  assert.match(md, /包含该提交的分支：`alpha`、`main`/)
 })

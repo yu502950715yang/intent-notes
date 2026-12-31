@@ -111,12 +111,41 @@ test('声明真实存在时通过', () => {
   rmSync(repo.path, { recursive: true, force: true })
 })
 
-test('分支不存在则报错', () => {
-  const repo = makeRepo('v140-feature')
-  const text = NOTE_OK.replace('BRANCH', 'no-such-branch').replace('SHA', repo.sha)
+test('分支已删除但 commit 仍被其他分支可达时放行，并给出提示', () => {
+  // 正常 merge 后删 feature 分支：commit 仍在集成分支上，锚点事实仍成立，不该永久判红
+  const repo = makeRepo('main')
+  git(repo.path, 'checkout', '-q', '-b', 'feature/x')
+  writeFileSync(join(repo.path, 'src', 'b.java'), 'y\n')
+  git(repo.path, 'add', '.')
+  git(repo.path, 'commit', '-q', '-m', 'feat')
+  const sha = git(repo.path, 'rev-parse', '--short', 'HEAD')
+  git(repo.path, 'checkout', '-q', 'main')
+  git(repo.path, 'merge', '-q', '--ff-only', 'feature/x')
+  git(repo.path, 'branch', '-q', '-D', 'feature/x')
+
+  const text = NOTE_OK.replace('BRANCH', 'feature/x').replace('SHA', sha)
+  const warnings: string[] = []
+  const errors = verifyAnchors('implemented/feature/2026-01-01-t.md', text, new Map([['cloud', repo.path], ['uniapp', join(repo.path, 'absent')]]), warnings)
+  assert.deepEqual(errors, [], `删除分支后锚点被判红：${errors.join(' | ')}`)
+  assert.equal(warnings.length, 1, `应给出一条提示：${warnings.join(' | ')}`)
+  assert.match(warnings[0] ?? '', /分支 feature\/x 不存在/)
+  assert.match(warnings[0] ?? '', /main/)
+  rmSync(repo.path, { recursive: true, force: true })
+})
+
+test('分支不存在且 commit 不在任何分支上（squash 后删分支）仍判红', () => {
+  // squash 合并后原 commit 不在任何分支上：这时锚点指向的事实完全不可达，必须 fail-closed
+  const repo = makeRepo('main')
+  git(repo.path, 'checkout', '-q', '--detach')
+  writeFileSync(join(repo.path, 'src', 'b.java'), 'y\n')
+  git(repo.path, 'add', '.')
+  git(repo.path, 'commit', '-q', '-m', 'feat')
+  const sha = git(repo.path, 'rev-parse', '--short', 'HEAD')
+  const text = NOTE_OK.replace('BRANCH', 'feature/x').replace('SHA', sha)
   const errors = verifyAnchors('implemented/feature/2026-01-01-t.md', text, new Map([['cloud', repo.path], ['uniapp', join(repo.path, 'absent')]]))
   assert.equal(errors.length, 1)
-  assert.match(errors[0] ?? '', /分支 no-such-branch 不存在/)
+  assert.match(errors[0] ?? '', /分支 feature\/x 不存在/)
+  assert.match(errors[0] ?? '', /不在任何/)
   rmSync(repo.path, { recursive: true, force: true })
 })
 
@@ -286,7 +315,7 @@ test('嵌套围栏（4 套 3）里的示例段不得顶替真段：门禁 3 必�
       '```',
       '````', '',
       '## Affected repositories', '',
-      `- \`cloud\` 分支 \`no-such-branch\` commits \`${repo.sha}\``, '',
+      '- `cloud` 分支 `no-such-branch` commits `deadbee`', '',
       '## Decision', '', 't', '',
       '## Alternatives considered', '', 'x', '',
       '## Consequences', '', 't', '',
@@ -299,7 +328,8 @@ test('嵌套围栏（4 套 3）里的示例段不得顶替真段：门禁 3 必�
     scaffoldNote(repo.path, note, '  - path: .\n    name: cloud\n')
     const { code, stderr } = runAnchorGate(repo.path)
     assert.equal(code, 1, `门禁 3 静默放绿：${stderr}`)
-    assert.match(stderr, /分支 no-such-branch 不存在/)
+    // 用不存在的 commit 而不是「分支不存在但 commit 可达」——后者已放宽为提示（见下面的放宽用例）
+    assert.match(stderr, /仓库 cloud 中不存在 commit deadbee/)
   } finally {
     rmSync(repo.path, { recursive: true, force: true })
   }
@@ -587,4 +617,28 @@ test('围栏内的旧段头不算段头，不触发迁移错', () => {
   const { repos, errors } = parseAnchors(text)
   assert.deepEqual(errors, [])
   assert.deepEqual(repos.map(r => r.name), ['cloud'])
+})
+
+test('CLI：分支已删除但 commit 仍可达时退 0，并打印提示', () => {
+  const repo = makeRepo('main')
+  try {
+    git(repo.path, 'checkout', '-q', '-b', 'feature/x')
+    writeFileSync(join(repo.path, 'src', 'b.java'), 'y\n')
+    git(repo.path, 'add', '.')
+    git(repo.path, 'commit', '-q', '-m', 'feat')
+    const sha = git(repo.path, 'rev-parse', '--short', 'HEAD')
+    git(repo.path, 'checkout', '-q', 'main')
+    git(repo.path, 'merge', '-q', '--ff-only', 'feature/x')
+    git(repo.path, 'branch', '-q', '-D', 'feature/x')
+
+    const note = NOTE_OK.replace('- `cloud`', '- `self`').replace('- `uniapp` 不涉及\n', '')
+      .replace('BRANCH', 'feature/x').replace('SHA', sha)
+    scaffoldNote(repo.path, note, '  - path: .\n    name: self\n')
+    const { code, stdout, stderr } = runAnchorGate(repo.path)
+    assert.equal(code, 0, `提示文案：${stderr}`)
+    assert.match(stdout, /提示/, '放宽为放行时必须让人看见「分支已删除」的提示，不能静默绿')
+    assert.match(stdout, /feature\/x/)
+  } finally {
+    rmSync(repo.path, { recursive: true, force: true })
+  }
 })

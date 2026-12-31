@@ -144,7 +144,7 @@ Status: implemented
 |---|---|---|---|
 | 1 结构 | `verify-note-tree.ts` | **notes 根**（省略取 `<cwd>/.agents/notes`） | 生命周期与分类闭集、目录深度、文件名形态、禁 `INDEX.md`、笔记间相对链接断链；notes 根与生命周期根**只拒绝其他 `.md`**（白名单外的 `.md` 判红），非 `.md` 文件目前静默通过；符号链接 / junction / 特殊文件报「无法校验（符号链接/junction/特殊文件）」而非静默跳过；空树仍退 0；`archived/` 整篇豁免链接校验（归档已冻结，不再跟着目标改名） |
 | 2 格式 | `verify-note-format.ts` | **notes 根** | 头三行、`Status` 与目录一致、`## Problem` 打头、必备节齐全（`rejected` 与 `proposed` 同骨架）、`implemented` / `archived` 禁提案用语、`Alternatives` 必写 |
-| 3 锚点 | `verify-note-anchors.ts` | **项目根**（省略取 `cwd`） | 仓库 / 分支 / commit **实时查 git**：分支不存在、commit 不在声明的分支上、声明的路径不是独立仓库根，都报错；`archived/` 整篇豁免；0 篇时与门禁 1/2 同口径，点明「未发现任何笔记」 |
+| 3 锚点 | `verify-note-anchors.ts` | **项目根**（省略取 `cwd`） | 仓库 / 分支 / commit **实时查 git**：commit 不存在、commit 不在声明的分支上、声明的路径不是独立仓库根，都报错；声明的分支已被删除但 commit 仍被任意本地/远程分支可达时**只提示不判红**（锚点应写集成分支；squash 合并后原 commit 不可达仍判红）；`archived/` 整篇豁免；0 篇时与门禁 1/2 同口径，点明「未发现任何笔记」 |
 | 4 封印 | `verify-note-seal.ts` | **notes 根** | `archived/` 下每篇与 `archived/manifest.json` 的 SHA-256 是否一致（哈希按**归一化行尾**后的文本算，普通 checkout / clone 不会误报）：未封存 / 内容已改动 / 已删除都判红。清单**只追加**，`--write` 只加新产物；改内容要 `--reseal --reason`，撤销误归档要 `--forget --reason`。空归档树退 0；但 HEAD 里曾有过 `manifest.json` 而磁盘上没有（整树删除 / 删掉 manifest 再重封）同样判红，重新起封印要显式 `--write --first-seal`。**`manifest.json` 必须与笔记一起 `git add`** |
 
 四条都是 **fail-closed**：读不到、查不到一律报错，绝不静默放绿。
@@ -213,6 +213,7 @@ intent-notes/
 - `config.yml` 的 `repos:` 段**键序不限**（`path:` / `name:` 谁先都行），**注释行任意缩进都安全**（顶格也不再截断段解析）；但**不要写行内注释**：`#` 会被当成值的一部分，那一条 path 随即判「路径不存在」（`init` 写出的值一律带引号，手工补条目时建议照样加）
 - `detectSubRepos` 只探**一层**直接子目录，但更深层的仓库**不会静默漏**：`init` 会在计划里点名（`注意：探测到 N 个更深层仓库…`），据此手工往 `repos:` 与 `.gitignore` 补条目（`init` 对已存在的 `config.yml` 跳过不覆盖，不会抹掉你的补充）。junction 形式的子仓库按目录处理，会正常进 `config.yml` 与 `.gitignore`
 - `config.yml` 的 `sources:` 段**没有任何程序消费者**（`scripts/` 下没有候选筛选程序）：它只由 `init-core.ts` 写入，供人阅读、AI 遍历筛选
+- **锚点要落在长生命周期分支上**：分支合并后被删会让声明它的锚点失效。门禁 3 对「分支不存在、但 commit 仍被任意本地/远程分支可达」的情形**放行并打印提示**，所以普通 merge 后删 feature 分支不再卡门禁；但 **squash 合并**后原 commit 不在任何分支上，仍判红——交付后把锚点改到集成分支（`main` / `master`）上的合并 commit。`backfill` 输出锚点行时已优先选 `main` / `master`
 - 笔记里引用的**文件是否存在由人工自检**，锚点门禁只管仓库 / 分支 / commit（`gitTracksFile` 是预留能力，尚未接入）。路径写成 `<仓库名>:<仓库内相对路径>`，多仓库下才说得清是哪个仓库的文件
 - **门禁查不了「该写却没写」**：那是语义判断，正则做不到。靠 `AGENTS.md` 规矩 + 子仓库指针预防、口头触发兜底、`backfill` 补救
 - 构建产物类的排除规则（`*.apk`、`.tmp-*` 之类）**不写进 `.gitignore` 模板**——通用工具不硬编码特定项目的模式，请自行添加

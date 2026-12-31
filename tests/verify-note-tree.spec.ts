@@ -211,6 +211,45 @@ test('行内代码、缩进代码块与 HTML 注释里的示例链接不算真�
   }
 })
 
+test('带标题的相对链接只校验路径部分，目标存在时判绿', () => {
+  const root = scaffold({
+    'implemented/feature/2026-01-01-a.md': note('见 [另一篇](2026-01-02-b.md "标题文字")。'),
+    'implemented/feature/2026-01-02-b.md': note('t'),
+  })
+  try {
+    const { code, stderr } = runTreeGate(root)
+    assert.equal(code, 0, `带标题的合法链接被当成断链：${stderr}`)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('跨行 HTML 注释里的示例链接不算真链接', () => {
+  const root = scaffold({
+    'implemented/feature/2026-01-01-a.md': note(
+      ['<!--', '[见](missing-multiline-comment.md)', '-->', '', '正文。'].join('\n'),
+    ),
+  })
+  try {
+    const { code, stderr } = runTreeGate(root)
+    assert.equal(code, 0, `跨行注释里的示例链接被当成断链：${stderr}`)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('脚注定义不被当成引用式链接定义', () => {
+  const root = scaffold({
+    'implemented/feature/2026-01-01-a.md': note(['论据见脚注[^1]。', '', '[^1]: 这是一段脚注说明，不是链接。'].join('\n')),
+  })
+  try {
+    const { code, stderr } = runTreeGate(root)
+    assert.equal(code, 0, `脚注说明被当成断链：${stderr}`)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
 test('archived 笔记的相对链接豁免（归档已冻结，不再跟着目标改名）', () => {
   // 归档承诺「不再编辑、移动、重格式化」；若链接仍被校验，目标改名后只能靠编辑归档笔记解红
   const root = scaffold({

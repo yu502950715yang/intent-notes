@@ -363,6 +363,20 @@ test('新增子仓库后再次 init 会把它补进 .gitignore', () => {
   }
 })
 
+test('项目根是普通文件时报受控错误，不抛裸栈', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'intent-notes-init-notdir-'))
+  try {
+    const file = join(dir, 'not-a-dir.txt')
+    writeFileSync(file, 'x\n')
+    const r = spawnSync('node', ['skills/intent-notes/scripts/init.ts', file], { encoding: 'utf8' })
+    assert.equal(r.status, 1)
+    assert.match(r.stderr, /不是目录/)
+    assert.doesNotMatch(r.stderr, /ENOTDIR|scandir/, '不该把 Node 裸栈当报错')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('未知 --flag 报用法错误，不冒充路径', () => {
   const r = spawnSync('node', ['skills/intent-notes/scripts/init.ts', '--dryrun'], { encoding: 'utf8' })
   assert.equal(r.status, 1)

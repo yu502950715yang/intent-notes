@@ -34,6 +34,28 @@ test('非法 %XX 按原样返回，照常去查而不是静默放过', () => {
   assert.deepEqual(localLinkTargets('[x](./a%ZZ.md)'), ['./a%ZZ.md'])
 })
 
+test('带标题的链接只取路径部分，含空格的无标题目标照旧原样返回', () => {
+  assert.deepEqual(localLinkTargets('[x](./a.md "标题")'), ['./a.md'])
+  assert.deepEqual(localLinkTargets("[x](./a.md '标题')"), ['./a.md'])
+  assert.deepEqual(localLinkTargets('[x](<./a b.md> "标题")'), ['./a b.md'])
+  assert.deepEqual(localLinkTargets('[x](my file.md)'), ['my file.md'])
+})
+
+test('脚注定义不是引用式链接定义', () => {
+  assert.deepEqual(localLinkTargets('[^1]: 这是一段脚注说明'), [])
+  assert.deepEqual(localLinkTargets('[ref]: ./b.md'), ['./b.md'])
+})
+
+test('跨行 HTML 注释里的示例链接不算真链接（注释状态跨行延续）', () => {
+  const state = { open: false }
+  assert.deepEqual(localLinkTargets('<!--', state), [])
+  assert.deepEqual(localLinkTargets('[x](missing-in-multiline-comment.md)', state), [])
+  assert.deepEqual(localLinkTargets('-->', state), [])
+  assert.deepEqual(localLinkTargets('见 [y](./real.md)', state), ['./real.md'])
+  // 单行注释后同一行的真链接仍要提取
+  assert.deepEqual(localLinkTargets('<!-- [x](./example.md) --> 见 [y](./real.md)', { open: false }), ['./real.md'])
+})
+
 test('缩进代码块判定：前一行是空行（或文件开头）才算', () => {
   assert.equal(isIndentedCodeBlock('    indented', undefined), true)
   assert.equal(isIndentedCodeBlock('    indented', ''), true)

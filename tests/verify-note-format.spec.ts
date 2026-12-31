@@ -244,6 +244,21 @@ test('围栏里的 {{...}} 示例不算未替换占位', () => {
   }
 })
 
+test('行内代码里的 {{...}} 示例不算未替换占位', () => {
+  // 记录模板语法的笔记会在行内代码里写占位示例；只豁免围栏、不豁免行内代码，会把合规笔记判红
+  const body = GOOD_IMPLEMENTED.replace(
+    '现在时描述已落地事实。',
+    '模板占位写作 `{{标题}}`，这篇笔记只是在说明占位语法。',
+  )
+  const root = scaffold({ 'implemented/architecture/2026-01-01-inline.md': body })
+  try {
+    const { code, stderr } = runFormatGate(root)
+    assert.equal(code, 0, `行内代码里的占位示例被误判：${stderr}`)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
 test('二级标题允许 CommonMark 的 ≤3 空格缩进（与门禁 3 同口径）', () => {
   const indented = GOOD_IMPLEMENTED.replace(/^## /gm, ' ## ')
   const root = scaffold({ 'implemented/architecture/2026-01-01-ind.md': indented })

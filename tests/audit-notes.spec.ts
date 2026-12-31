@@ -103,3 +103,19 @@ test('自链接不计入自己的入链，断链也不会造成误计', () => {
   assert.match(otherLine, /0入链/, `断链不该造成误计：${otherLine}`)
   rmSync(root, { recursive: true, force: true })
 })
+
+test('文件名日期不合法时不打印 NaN，显示 ?天且不挡住其他笔记', () => {
+  // 门禁 1 只校验文件名形态、不校验日期真实性（见 note-format.md），audit 必须容忍非法日期
+  const root = scaffold({
+    'implemented/feature/2026-01-01-ok.md': body(),
+    'implemented/feature/2026-13-45-bad-date.md': body(),
+  })
+  const { code, stdout } = run(root)
+  assert.equal(code, 0, stdout)
+  assert.doesNotMatch(stdout, /NaN/, `非法日期打成了 NaN：${stdout}`)
+  assert.match(stdout, /\?天/)
+  const okAt = stdout.indexOf('2026-01-01-ok.md')
+  const badAt = stdout.indexOf('2026-13-45-bad-date.md')
+  assert.ok(okAt > 0 && badAt > 0 && okAt < badAt, '合法日期应排在无法计算天数的笔记之前')
+  rmSync(root, { recursive: true, force: true })
+})

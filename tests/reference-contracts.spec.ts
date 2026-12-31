@@ -226,3 +226,27 @@ test('README 的首次封印条件包含「磁盘上没有」', () => {
   assert.match(line, /磁盘上没有/)
   assert.match(line, /--first-seal/)
 })
+
+test('note-format 规定锚点写集成分支，并说明已删分支的放宽口径', () => {
+  const seg = section(read('references/note-format.md'), '## Affected repositories')
+  assert.match(seg, /集成分支/, 'note-format 的锚点一节没规定锚点写集成分支（分支被删后锚点会失效）')
+  assert.match(seg, /main/, 'note-format 没点名 main / master')
+  assert.match(seg, /可达/, 'note-format 没说明门禁 3 对「分支已删但 commit 可达」的放宽口径')
+  assert.match(seg, /squash/i, 'note-format 没提示 squash 合并后原 commit 不可达仍判红')
+})
+
+test('SKILL 硬规则 5 指向集成分支锚点', () => {
+  const seg = section(read('SKILL.md'), '## 四、硬规则')
+  assert.match(seg, /集成分支/, 'SKILL 硬规则 5 没提锚点要写在集成分支上')
+})
+
+test('bootstrap 写明 Node ≥ 22.18 与 git 前置条件', () => {
+  assert.match(read('references/bootstrap-existing-project.md'), /Node\s*≥\s*22\.18/)
+  assert.match(read('references/bootstrap-existing-project.md'), /git/)
+})
+
+test('README 同步门禁 3 的放宽口径与锚点生命周期提醒', () => {
+  const text = readRepo('README.md')
+  assert.match(text, /可达/, 'README 没描述「分支已删但 commit 可达时只提示」的新口径')
+  assert.match(text, /squash/i, 'README 没提示 squash 合并后锚点仍判红')
+})
