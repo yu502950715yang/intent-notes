@@ -82,7 +82,10 @@ test('SKILL.md frontmatter 含 name 与 description，且 description 覆盖两�
   const desc = /description:\s*(.+(?:\n\s+.+)*)/.exec(text)?.[1] ?? ''
   assert.ok(desc.length > 40, 'description 不能过短')
   // 守「判据写在 description 里」这个意图，不守「非平凡」这个行话标签：删掉标签判定更准，测试不该因此变红
-  for (const judge of ['改了行为', '架构', '跨文件契约', '流程与工具链', '测试策略']) assert.ok(desc.includes(judge), `description 必须含判据「${judge}」`)
+  // 口径：默认不写、重要才写（2027-01-01 收紧）。「改了行为」本身不再是触发条件
+  for (const judge of ['重要', '架构', '跨文件契约', '流程与工具链', '测试策略']) assert.ok(desc.includes(judge), `description 必须含判据「${judge}」`)
+  assert.match(desc, /默认不写/, 'description 必须写明默认不写')
+  assert.doesNotMatch(desc, /当一次改动改了行为/, 'description 不得再把「改了行为」当成无条件触发')
   assert.match(desc, /初始化/, 'description 必须含存量项目初始化这一触发')
 })
 

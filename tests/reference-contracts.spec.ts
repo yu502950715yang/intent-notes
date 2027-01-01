@@ -250,3 +250,34 @@ test('README 同步门禁 3 的放宽口径与锚点生命周期提醒', () => {
   assert.match(text, /可达/, 'README 没描述「分支已删但 commit 可达时只提示」的新口径')
   assert.match(text, /squash/i, 'README 没提示 squash 合并后锚点仍判红')
 })
+
+// ---- 2027-01-01：收紧「何时写」——默认不写，重要才写 ----
+
+test('SKILL 第一节默认不写，「改了行为」不再是独立触发', () => {
+  const first = section(read('SKILL.md'), '## 一、先判要不要写')
+  assert.match(first, /默认不写/, '第一节没写明默认不写的基调')
+  assert.match(first, /三问/, '第一节缺少「先过三问」的过滤闸')
+  assert.match(first, /半年后/, '三问里缺「半年后有人要改这里」这一问')
+  assert.match(first, /「改了行为」本身/, '没点明「改了行为」本身不构成写笔记的理由')
+  assert.doesNotMatch(first, /\*\*命中以下任一项 → 必须写：\*\*/, '仍保留旧的无条件触发清单')
+  assert.match(first, /判不准时先不写/, '判不准时的口径没翻转为先不写')
+  assert.doesNotMatch(first, /判不准时从严/, '仍保留「判不准时从严」的旧口径')
+})
+
+test('SKILL description 同步「默认不写、重要才写」', () => {
+  const desc = /description:\s*(.+(?:\n\s+.+)*)/.exec(read('SKILL.md'))?.[1] ?? ''
+  assert.match(desc, /默认不写/, 'description 没写明默认不写')
+  assert.match(desc, /重要/, 'description 没写「重要才写」的门槛')
+  assert.doesNotMatch(desc, /当一次改动改了行为/, 'description 仍把「改了行为」当无条件触发')
+})
+
+test('when-to-write.md 与 README 同步「默认不写」口径', () => {
+  const w = read('references/when-to-write.md')
+  assert.match(w, /默认不写/, 'when-to-write.md 未同步默认不写')
+  assert.doesNotMatch(w, /那就该写下来了/, 'when-to-write.md 仍写「解释了第二遍就该写」的无门槛措辞')
+  assert.match(w, /拿不准就不写/, 'when-to-write.md 缺判不准时的口径')
+  const readme = readRepo('README.md')
+  assert.doesNotMatch(readme, /判不准从严/, 'README 仍写「判不准从严」')
+  assert.match(readme, /默认不写/, 'README 未同步默认不写')
+  assert.doesNotMatch(readme, /必须写\*\*：改了行为/, 'README 仍把「改了行为」当必须写')
+})
