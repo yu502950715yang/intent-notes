@@ -1,6 +1,6 @@
 {
   "name": "intent-notes",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "private": true,
   "type": "module",
   "description": "让 AI 在 polyrepo 交付项目里持续留下决策笔记的 Agent Skill 包",
